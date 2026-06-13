@@ -1,0 +1,73 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ----- Usuarios -----
+model User {
+  id            String   @id @default(cuid())
+  email         String?  @unique
+  name          String?
+  nickname      String   @unique
+  image         String?
+  isAdmin       Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  // Economía de paquetes
+  lastPackAt    DateTime?
+  packsAvailable Int     @default(3)
+
+  stickers      UserSticker[]
+  sentTrades    Trade[]  @relation("Sender")
+  recvTrades    Trade[]  @relation("Receiver")
+}
+
+// ----- Catálogo de figuritas -----
+model Sticker {
+  id          String   @id @default(cuid())
+  number      Int      @unique          // número en el álbum (1..N)
+  name        String                    // apellido / nombre que se muestra
+  position    String?                   // ARQ, DEF, MED, DEL, ESCUDO
+  birthDate   String?                   // "11.03.1995"
+  birthPlace  String?                   // "IQUIQUE - CHI"
+  nationality String?                   // "CHI", "ARG"
+  isCaptain   Boolean  @default(false)
+  isSpecial   Boolean  @default(false)  // las 12 del diseño original = especiales
+  rarity      String   @default("common") // common | rare | legendary
+  imageUrl    String?                   // /stickers/xx.png
+  createdAt   DateTime @default(now())
+
+  owners      UserSticker[]
+}
+
+// ----- Relación usuario <-> figurita (con cantidad para repetidas) -----
+model UserSticker {
+  id        String  @id @default(cuid())
+  userId    String
+  stickerId String
+  count     Int     @default(1)
+  obtainedAt DateTime @default(now())
+
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sticker   Sticker @relation(fields: [stickerId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, stickerId])
+}
+
+// ----- Intercambios -----
+model Trade {
+  id          String   @id @default(cuid())
+  senderId    String
+  receiverId  String
+  offerNumber Int      // figurita que ofrece (number)
+  wantNumber  Int      // figurita que pide (number)
+  status      String   @default("pending") // pending | accepted | rejected | cancelled
+  createdAt   DateTime @default(now())
+
+  sender      User     @relation("Sender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver    User     @relation("Receiver", fields: [receiverId], references: [id], onDelete: Cascade)
+}
